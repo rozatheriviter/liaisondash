@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Roza's Command Center</title>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 40px;
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+            background: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.4)),
+                        url('https://images.unsplash.com/photo-1544198365-f5d60b6d8190?q=80&w=2070&auto=format&fit=crop') no-repeat center center fixed;
+            background-size: cover;
+            min-height: 100vh;
+            color: #ffffff;
+            box-sizing: border-box;
+            display: flex;
+            justify-content: center;
+        }
+
+        /* --- Animations --- */
+        @keyframes shake {
+            0% { transform: rotate(0deg); }
+            25% { transform: rotate(1deg); }
+            75% { transform: rotate(-1deg); }
+            100% { transform: rotate(0deg); }
+        }
+        .edit-mode .app-card {
+            animation: shake 0.3s infinite ease-in-out;
+            cursor: grab;
+        }
+        .edit-mode .app-card:active { cursor: grabbing; }
+        .edit-mode .app-card:hover { animation: none; transform: scale(1.05); z-index: 10; }
+
+        /* --- Layout --- */
+        .grid-container {
+            max-width: 1400px;
+            width: 100%;
+            display: grid;
+            grid-template-columns: 340px 1fr;
+            grid-template-rows: auto 1fr;
+            gap: 24px;
+            z-index: 1;
+        }
+        .glass-panel {
+            background: rgba(20, 25, 35, 0.65);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 24px;
+            box-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.5);
+            padding: 24px;
+            transition: transform 0.2s ease;
+        }
+        
+        /* --- Header --- */
+        .header {
+            grid-column: 1 / -1;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 32px;
+        }
+        .greeting-area h1 { margin: 0; font-size: 2.2rem; font-weight: 700; text-shadow: 0 2px 4px rgba(0,0,0,0.3); }
+        .greeting-area p { margin: 4px 0 0 0; font-size: 1rem; color: rgba(255, 255, 255, 0.75); }
+        .header-controls { display: flex; gap: 15px; align-items: center; }
+        .weather-pill {
+            background: rgba(0,0,0,0.3);
+            padding: 10px 20px;
+            border-radius: 50px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 500;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+        }
+        .edit-toggle-btn {
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: white;
+            padding: 10px 15px;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 1rem;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .edit-toggle-btn:hover { background: rgba(255,255,255,0.2); }
+        .edit-toggle-btn.active { background: #ff453a; color: white; border-color: #ff453a; }
+
+        /* --- Sidebar --- */
+        .sidebar { display: flex; flex-direction: column; gap: 24px; }
+        .tool-title { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.15em; color: #3facff; margin-bottom: 16px; font-weight: 700; }
+        textarea { width: 100%; height: 140px; border: 1px solid rgba(255, 255, 255, 0.15); background: rgba(0,0,0,0.2); color: white; border-radius: 16px; padding: 16px; resize: none; outline: none; font-family: inherit; box-sizing: border-box; }
+        .task-input { width: 100%; padding: 14px; border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 12px; background: rgba(0,0,0,0.2); color: white; font-family: inherit; box-sizing: border-box; outline: none; margin-bottom: 15px; }
+        .task-list { list-style: none; padding: 0; margin: 0; max-height: 400px; overflow-y: auto; }
+        .task-item { display: flex; align-items: center; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .task-text { flex-grow: 1; margin-left: 12px; font-size: 0.95rem; cursor: pointer; }
+        .task-done .task-text { text-decoration: line-through; opacity: 0.5; }
+
+        /* --- Main Content --- */
+        .main-content { display: flex; flex-direction: column; gap: 32px; padding-bottom: 50px; }
+        .category-container { position: relative; padding: 10px; border-radius: 20px; transition: background 0.2s; }
+        .edit-mode .category-container { border: 1px dashed rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); }
+        
+        .section-header {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: white;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+            justify-content: space-between;
+        }
+        .cat-controls { display: none; gap: 10px; }
+        .edit-mode .cat-controls { display: flex; }
+        .btn-icon { background: none; border: none; cursor: pointer; font-size: 1.1rem; opacity: 0.8; transition: opacity 0.2s; }
+        .btn-icon:hover { opacity: 1; transform: scale(1.1); }
+
+        .links-area {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 20px;
+            min-height: 100px; /* target for drag drop */
+        }
+
+        /* --- Cards --- */
+        .app-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            height: 160px;
+            text-decoration: none;
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            position: relative;
+            padding: 10px;
+            overflow: hidden;
+        }
+        .app-card:hover { background: rgba(255, 255, 255, 0.15); transform: translateY(-5px); border-color: #3facff; box-shadow: 0 8px 25px rgba(0,0,0,0.2); }
+        .app-icon { font-size: 2.2rem; margin-bottom: 10px; }
+        .app-name { font-weight: 600; font-size: 0.95rem; }
+        .app-desc { font-size: 0.7rem; color: rgba(255, 255, 255, 0.75); margin-top: 6px; line-height: 1.2; }
+        .highlight-card { background: rgba(63, 172, 255, 0.15); border-color: rgba(63, 172, 255, 0.4); }
+        .training-card { background: rgba(52, 199, 89, 0.1); }
+
+        /* Edit Overlays */
+        .card-edit-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            z-index: 20;
+            backdrop-filter: blur(3px);
+        }
+        .edit-mode .app-card:hover .card-edit-overlay { display: flex; }
+        .btn-card-action { padding: 6px 12px; border-radius: 6px; border: none; font-weight: bold; cursor: pointer; font-size: 0.8rem; }
+        .btn-edit { background: #3facff; color: black; }
+        .btn-del { background: #ff453a; color: white; }
+
+        /* --- Modals --- */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(8px);
+        }
+        .modal {
+            background: #1e2430;
+            padding: 30px;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            width: 400px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+        }
+        .modal h2 { margin-top: 0; color: white; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; color: rgba(255,255,255,0.6); font-size: 0.85rem; margin-bottom: 5px; }
+        .form-group input, .form-group select {
+            width: 100%; padding: 10px;
+            background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 8px; color: white; outline: none;
+        }
+        .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+        .btn-primary { background: #3facff; color: #000; border: none; padding: 10px 20px; border-radius: 8px; font-weight: bold; cursor: pointer; }
+        .btn-secondary { background: transparent; color: white; border: 1px solid rgba(255, 255, 255, 0.3); padding: 10px 20px; border-radius: 8px; cursor: pointer; }
+        
+        .add-cat-btn {
+            width: 100%; padding: 20px; border: 2px dashed rgba(255,255,255,0.2);
+            background: transparent; color: rgba(255,255,255,0.5);
+            border-radius: 20px; cursor: pointer; font-size: 1rem;
+            display: none;
+        }
+        .edit-mode .add-cat-btn { display: block; }
+        .add-link-card {
+            display: none;
+            border: 2px dashed rgba(255,255,255,0.2);
+            background: transparent;
+            justify-content: center; align-items: center;
+            cursor: pointer; color: rgba(255,255,255,0.5);
+            font-size: 2rem;
+        }
+        .edit-mode .add-link-card { display: flex; }
+
+    </style>
+</head>
+<body>
+
+    <div class="grid-container">
+        <div class="glass-panel header">
+            <div class="greeting-area">
+                <h1>Hello, Roza</h1>
+                <p id="date-display">Loading...</p>
+            </div>
+            <div class="header-controls">
+                <div class="weather-pill">
+                    <span>📍 Aloha, OR</span>
+                    <span style="opacity:0.4; margin:0 10px;">|</span>
+                    <span id="weather-display">??°F</span>
+                </div>
+                <button class="edit-toggle-btn" id="editBtn" onclick="toggleEditMode()">✏️ Edit Layout</button>
+            </div>
+        </div>
+
+        <div class="sidebar">
+            <div class="glass-panel">
+                <div class="tool-title">Quick Notes</div>
+                <textarea id="scratchpad" placeholder="Client updates, call logs..." oninput="saveNotes()"></textarea>
+            </div>
+            <div class="glass-panel" style="flex-grow: 1;">
+                <div class="tool-title">Priority Tasks</div>
+                <input type="text" id="taskInput" class="task-input" placeholder="Add task..." onkeypress="handleTaskKey(event)">
+                <ul id="taskList" class="task-list"></ul>
+            </div>
+        </div>
+
+        <div class="main-content" id="mainContent">
+            </div>
+        <button class="add-cat-btn" onclick="openCatModal()">+ Add New Category</button>
+    </div>
+
+    <div class="modal-overlay" id="linkModal">
+        <div class="modal">
+            <h2 id="modalTitle">Edit Link</h2>
+            <div class="form-group">
+                <label>Name</label>
+                <input type="text" id="linkName">
+            </div>
+            <div class="form-group">
+                <label>URL</label>
+                <input type="text" id="linkUrl">
+            </div>
+            <div class="form-group">
+                <label>Icon (Emoji)</label>
+                <input type="text" id="linkIcon">
+            </div>
+            <div class="form-group">
+                <label>Description</label>
+                <input type="text" id="linkDesc">
+            </div>
+            <div class="form-group">
+                <label>Type</label>
+                <select id="linkType">
+                    <option value="standard">Standard</option>
+                    <option value="highlight">Highlight (Blue)</option>
+                    <option value="training">Training (Green)</option>
+                </select>
+            </div>
+            <div class="modal-actions">
+                <button class="btn-secondary" onclick="closeModal('linkModal')">Cancel</button>
+                <button class="btn-primary" onclick="saveLink()">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="catModal">
+        <div class="modal">
+            <h2>Category Name</h2>
+            <div class="form-group">
+                <label>Title</label>
+                <input type="text" id="catTitle">
+            </div>
+             <div class="form-group">
+                <label>Icon (Emoji)</label>
+                <input type="text" id="catIcon">
+            </div>
+            <div class="modal-actions">
+                <button class="btn-secondary" onclick="closeModal('catModal')">Cancel</button>
+                <button class="btn-primary" onclick="saveCategory()">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Data & Initialization ---
+        const defaultData = [
+            {
+                id: 'cat-1',
+                title: "Sequoia Core Systems",
+                icon: "🏢",
+                links: [
+                    { id: 'l1', name: "HMIS", url: "https://wscs.wellsky.com/pdxmetroarea_hmis", icon: "🏘️", desc: "WellSky Housing DB" },
+                    { id: 'l2', name: "Credible", url: "https://login.crediblebh.com/", icon: "🏥", desc: "Clinical EHR" },
+                    { id: 'l3', name: "PointClickCare", url: "https://secure.collectivemedical.com/", icon: "🩺", desc: "Care Coordination" },
+                    { id: 'l4', name: "Paylocity", url: "https://access.paylocity.com/", icon: "💰", desc: "HR & Payroll" },
+                    { id: 'l5', name: "PowerDMS", url: "https://powerdms.com/", icon: "📂", desc: "Compliance & Docs" }
+                ]
+            },
+            {
+                id: 'cat-2',
+                title: "Housing Search & Inventory",
+                icon: "🏠",
+                links: [
+                    { id: 'l6', name: "My Apartment Map", url: "https://www.myapartmentmap.com/affordable_housing/", icon: "🗺️", desc: "Affordable Unit Maps", highlight: true },
+                    { id: 'l7', name: "GoSection8", url: "https://www.gosection8.com/", icon: "🔑", desc: "Voucher Landlord DB", highlight: true },
+                    { id: 'l8', name: "RENTCafé Portal", url: "https://www.rentcafe.com/housing/ra/portal/login", icon: "🏛️", desc: "Waitlists & Portals", highlight: true },
+                    { id: 'l9', name: "HUD Resource", url: "https://resources.hud.gov/", icon: "🇺🇸", desc: "Federal Housing Map" }
+                ]
+            },
+            {
+                id: 'cat-3',
+                title: "Legal & Court Access",
+                icon: "⚖️",
+                links: [
+                    { id: 'l10', name: "OJD Portal", url: "https://webportal.courts.oregon.gov/portal/Home/Dashboard/29", icon: "🏛️", desc: "Oregon Judicial Case Search", highlight: true },
+                    { id: 'l11', name: "MultCo Custody", url: "https://apps.mcso.us/PAID/Home/SearchResults", icon: "🚓", desc: "Multnomah Jail Search" },
+                    { id: 'l12', name: "WashCo Custody", url: "https://webapps.washingtoncountyor.gov/custody/", icon: "👮", desc: "Washington Co Jail Search" },
+                    { id: 'l13', name: "Clear Clinic", url: "https://www.pcc.edu/clear-clinic/", icon: "✨", desc: "Expungement Services" },
+                    { id: 'l14', name: "Tenant Alliance", url: "https://www.oregoncat.org/", icon: "🛡️", desc: "Renters' Rights" }
+                ]
+            }
+        ];
+
+        let appData = JSON.parse(localStorage.getItem('roza_app_data')) || defaultData;
+        let isEditing = false;
+        let currentEditCatIdx = -1;
+        let currentEditLinkIdx = -1;
+
+        // Ensure IDs exist (migration for old data)
+        appData.forEach((cat, i) => {
+            if(!cat.id) cat.id = `cat-${i}-${Date.now()}`;
+            cat.links.forEach((l, k) => { if(!l.id) l.id = `link-${i}-${k}-${Date.now()}`; });
+        });
+
+        // --- Core Render Logic ---
+        function renderApp() {
+            const container = document.getElementById('mainContent');
+            container.innerHTML = '';
+
+            appData.forEach((section, sIdx) => {
+                const secEl = document.createElement('div');
+                secEl.className = 'category-container';
+                secEl.dataset.id = section.id;
+                
+                secEl.innerHTML = `
+                    <div class="section-header">
+                        <span>${section.icon} ${section.title}</span>
+                        <div class="cat-controls">
+                            <button class="btn-icon" onclick="openCatModal(${sIdx})">📝</button>
+                            <button class="btn-icon" style="color:#ff453a" onclick="deleteCategory(${sIdx})">🗑️</button>
+                        </div>
+                    </div>
+                `;
+
+                const grid = document.createElement('div');
+                grid.className = 'links-area';
+                grid.dataset.catIndex = sIdx;
+
+                section.links.forEach((link, lIdx) => {
+                    const card = document.createElement('div'); // Div wrapper for editability
+                    // CSS classes determine look
+                    let classes = `app-card ${link.highlight ? 'highlight-card' : ''} ${link.type === 'training' ? 'training-card' : ''}`;
+                    
+                    card.className = classes;
+                    card.dataset.id = link.id;
+                    
+                    // The actual click target is an overlay if editing, or the link if not
+                    const clickAction = isEditing ? `onclick="event.preventDefault()"` : `onclick="window.open('${link.url}', '_blank')"`;
+                    
+                    card.innerHTML = `
+                        <div class="app-icon">${link.icon}</div>
+                        <div class="app-name">${link.name}</div>
+                        <div class="app-desc">${link.desc}</div>
+                        <div class="card-edit-overlay">
+                            <button class="btn-card-action btn-edit" onclick="openLinkModal(${sIdx}, ${lIdx}); event.stopPropagation();">Edit</button>
+                            <button class="btn-card-action btn-del" onclick="deleteLink(${sIdx}, ${lIdx}); event.stopPropagation();">Delete</button>
+                        </div>
+                    `;
+                    
+                    // Make whole card clickable in read mode
+                    if (!isEditing) {
+                        card.style.cursor = 'pointer';
+                        card.onclick = () => window.open(link.url, '_blank');
+                    }
+
+                    grid.appendChild(card);
+                });
+
+                // Add "Add Link" placeholder in edit mode
+                if (isEditing) {
+                    const addBtn = document.createElement('div');
+                    addBtn.className = 'app-card add-link-card';
+                    addBtn.innerHTML = '+';
+                    addBtn.onclick = () => openLinkModal(sIdx, -1);
+                    grid.appendChild(addBtn);
+                }
+
+                secEl.appendChild(grid);
+                container.appendChild(secEl);
+            });
+
+            initSortable();
+        }
+
+        // --- Drag & Drop (SortableJS) ---
+        function initSortable() {
+            const mainContainer = document.getElementById('mainContent');
+            const linkContainers = document.querySelectorAll('.links-area');
+
+            // 1. Sort Categories
+            new Sortable(mainContainer, {
+                animation: 150,
+                handle: '.section-header',
+                disabled: !isEditing,
+                onEnd: function (evt) {
+                    const item = appData.splice(evt.oldIndex, 1)[0];
+                    appData.splice(evt.newIndex, 0, item);
+                    saveData();
+                }
+            });
+
+            // 2. Sort Links (drag between categories)
+            linkContainers.forEach(el => {
+                new Sortable(el, {
+                    group: 'shared-links',
+                    animation: 150,
+                    disabled: !isEditing,
+                    onEnd: function (evt) {
+                        const fromCatIdx = evt.from.dataset.catIndex;
+                        const toCatIdx = evt.to.dataset.catIndex;
+                        const oldIdx = evt.oldIndex;
+                        const newIdx = evt.newIndex;
+
+                        // Because the "Add Link" button is the last child in DOM but not in data
+                        // we must ensure we don't mess up indices if dropped after it
+                        // (SortableJS handles DOM, we handle Data)
+                        
+                        // Remove from source
+                        const item = appData[fromCatIdx].links.splice(oldIdx, 1)[0];
+                        
+                        // Add to dest
+                        appData[toCatIdx].links.splice(newIdx, 0, item);
+                        
+                        saveData();
+                        renderApp(); // Re-render to fix any DOM quirks
+                    }
+                });
+            });
+        }
+
+        // --- Logic: CRUD ---
+        function toggleEditMode() {
+            isEditing = !isEditing;
+            document.body.classList.toggle('edit-mode', isEditing);
+            document.getElementById('editBtn').classList.toggle('active', isEditing);
+            document.getElementById('editBtn').innerHTML = isEditing ? '✅ Done' : '✏️ Edit Layout';
+            renderApp();
+        }
+
+        function deleteCategory(idx) {
+            if (!confirm("Delete this category? Links will be moved to 'Unsorted'.")) return;
+            
+            const linksToSave = appData[idx].links;
+            appData.splice(idx, 1);
+
+            if (linksToSave.length > 0) {
+                let unsorted = appData.find(c => c.title === 'Unsorted');
+                if (!unsorted) {
+                    unsorted = { id: `cat-unsorted-${Date.now()}`, title: 'Unsorted', icon: '📂', links: [] };
+                    appData.push(unsorted);
+                }
+                unsorted.links.push(...linksToSave);
+            }
+            saveData();
+            renderApp();
+        }
+
+        function deleteLink(catIdx, linkIdx) {
+            if(!confirm("Delete this link?")) return;
+            appData[catIdx].links.splice(linkIdx, 1);
+            saveData();
+            renderApp();
+        }
+
+        // --- Modals Logic ---
+        function openLinkModal(catIdx, linkIdx) {
+            currentEditCatIdx = catIdx;
+            currentEditLinkIdx = linkIdx;
+            
+            const modal = document.getElementById('linkModal');
+            const title = document.getElementById('modalTitle');
+            
+            if (linkIdx === -1) {
+                // New Link
+                title.innerText = "Add New Link";
+                ['linkName','linkUrl','linkIcon','linkDesc'].forEach(id => document.getElementById(id).value = '');
+                document.getElementById('linkType').value = 'standard';
+            } else {
+                // Edit Link
+                title.innerText = "Edit Link";
+                const link = appData[catIdx].links[linkIdx];
+                document.getElementById('linkName').value = link.name;
+                document.getElementById('linkUrl').value = link.url;
+                document.getElementById('linkIcon').value = link.icon;
+                document.getElementById('linkDesc').value = link.desc;
+                
+                let typeVal = 'standard';
+                if (link.highlight) typeVal = 'highlight';
+                if (link.type === 'training') typeVal = 'training';
+                document.getElementById('linkType').value = typeVal;
+            }
+            
+            modal.style.display = 'flex';
+        }
+
+        function saveLink() {
+            const name = document.getElementById('linkName').value;
+            const url = document.getElementById('linkUrl').value;
+            const icon = document.getElementById('linkIcon').value || '🔗';
+            const desc = document.getElementById('linkDesc').value;
+            const type = document.getElementById('linkType').value;
+            
+            if (!name || !url) return alert("Name and URL required");
+
+            const newLink = {
+                id: currentEditLinkIdx === -1 ? `l-${Date.now()}` : appData[currentEditCatIdx].links[currentEditLinkIdx].id,
+                name, url, icon, desc,
+                highlight: type === 'highlight',
+                type: type === 'training' ? 'training' : undefined
+            };
+
+            if (currentEditLinkIdx === -1) {
+                appData[currentEditCatIdx].links.push(newLink);
+            } else {
+                appData[currentEditCatIdx].links[currentEditLinkIdx] = newLink;
+            }
+
+            saveData();
+            closeModal('linkModal');
+            renderApp();
+        }
+
+        function openCatModal(idx = -1) {
+            currentEditCatIdx = idx;
+            document.getElementById('catModal').style.display = 'flex';
+            if (idx > -1) {
+                document.getElementById('catTitle').value = appData[idx].title;
+                document.getElementById('catIcon').value = appData[idx].icon;
+            } else {
+                document.getElementById('catTitle').value = '';
+                document.getElementById('catIcon').value = '';
+            }
+        }
+
+        function saveCategory() {
+            const title = document.getElementById('catTitle').value;
+            const icon = document.getElementById('catIcon').value || '📁';
+            if (!title) return;
+
+            if (currentEditCatIdx > -1) {
+                appData[currentEditCatIdx].title = title;
+                appData[currentEditCatIdx].icon = icon;
+            } else {
+                appData.push({
+                    id: `cat-${Date.now()}`,
+                    title: title,
+                    icon: icon,
+                    links: []
+                });
+            }
+            saveData();
+            closeModal('catModal');
+            renderApp();
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).style.display = 'none';
+        }
+
+        function saveData() {
+            localStorage.setItem('roza_app_data', JSON.stringify(appData));
+        }
+
+        // --- Existing Utils (Weather, Time, Notes) ---
+        function updateTime() {
+            const now = new Date();
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' };
+            document.getElementById('date-display').innerText = now.toLocaleDateString('en-US', options);
+        }
+
+        async function fetchWeather() {
+            try {
+                const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=45.4943&longitude=-122.8670&current_weather=true&temperature_unit=fahrenheit`);
+                const data = await res.json();
+                document.getElementById('weather-display').innerText = `${Math.round(data.current_weather.temperature)}°F`;
+            } catch (e) { document.getElementById('weather-display').innerText = "Unavailable"; }
+        }
+
+        // Task & Note Persistence
+        const taskList = document.getElementById('taskList');
+        const scratchpad = document.getElementById('scratchpad');
+
+        function loadTasks() {
+            const saved = localStorage.getItem('roza_tasks');
+            if(saved) taskList.innerHTML = saved;
+            const notes = localStorage.getItem('roza_notes');
+            if(notes) scratchpad.value = notes;
+        }
+
+        function saveTasks() { localStorage.setItem('roza_tasks', taskList.innerHTML); }
+        function saveNotes() { localStorage.setItem('roza_notes', scratchpad.value); }
+
+        function handleTaskKey(e) {
+            if (e.key === 'Enter' && e.target.value.trim()) {
+                const li = document.createElement('li');
+                li.className = 'task-item';
+                li.innerHTML = `
+                    <span class="task-text" onclick="toggleTask(this)">${e.target.value}</span>
+                    <button class="delete-btn" onclick="removeTask(this)">×</button>
+                `;
+                taskList.appendChild(li);
+                e.target.value = '';
+                saveTasks();
+            }
+        }
+        window.toggleTask = function(el) { el.parentElement.classList.toggle('task-done'); saveTasks(); }
+        window.removeTask = function(btn) { btn.parentElement.remove(); saveTasks(); }
+
+        // Start
+        setInterval(updateTime, 1000);
+        updateTime();
+        fetchWeather();
+        loadTasks();
+        renderApp();
+
+    </script>
+</body>
+</html>
